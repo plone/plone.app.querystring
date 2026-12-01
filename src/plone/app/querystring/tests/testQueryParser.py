@@ -939,6 +939,50 @@ class TestVirtualHostingPaths(TestQueryParserBase):
         expected = {"path": {"query": ["/%s/foo/bar" % MOCK_SITE_ID], "depth": 1}}
         self.assertEqual(parsed, expected)
 
+    def test_navigation_path_stays_in_navigation_root(self):
+        # outside the navigation root: relative to the navigation root
+        self.setUpRequest("/%s" % MOCK_SITE_ID)
+        data = Row(index="path", operator="_navigationPath", values="/news")
+        parsed = queryparser._navigationPath(self.navigation_context(), data)
+        expected = {"path": {"query": ["/%s/foo/news" % MOCK_SITE_ID]}}
+        self.assertEqual(parsed, expected)
+
+    def test_navigation_path_root_is_navigation_root(self):
+        # added by the navigation root query modifier
+        self.setUpRequest("/%s" % MOCK_SITE_ID)
+        data = Row(index="path", operator="_navigationPath", values="/")
+        parsed = queryparser._navigationPath(self.navigation_context(), data)
+        expected = {"path": {"query": ["/%s/foo/" % MOCK_SITE_ID]}}
+        self.assertEqual(parsed, expected)
+
+    def test_navigation_path_root_with_depth(self):
+        self.setUpRequest("/%s" % MOCK_SITE_ID)
+        data = Row(index="path", operator="_navigationPath", values="/::1")
+        parsed = queryparser._navigationPath(self.navigation_context(), data)
+        expected = {"path": {"query": ["/%s/foo" % MOCK_SITE_ID], "depth": 1}}
+        self.assertEqual(parsed, expected)
+
+    def test_navigation_path_url_of_navigation_root(self):
+        self.setUpRequest("/%s" % MOCK_SITE_ID)
+        data = Row(index="path", operator="_navigationPath", values="/foo")
+        parsed = queryparser._navigationPath(self.navigation_context(), data)
+        expected = {"path": {"query": ["/%s/foo" % MOCK_SITE_ID]}}
+        self.assertEqual(parsed, expected)
+
+    def test_navigation_path_sibling_with_same_prefix(self):
+        self.setUpRequest("/%s" % MOCK_SITE_ID)
+        data = Row(index="path", operator="_navigationPath", values="/foobar")
+        parsed = queryparser._navigationPath(self.navigation_context(), data)
+        expected = {"path": {"query": ["/%s/foo/foobar" % MOCK_SITE_ID]}}
+        self.assertEqual(parsed, expected)
+
+    def test_absolute_path_may_leave_navigation_root(self):
+        self.setUpRequest("/%s" % MOCK_SITE_ID)
+        data = Row(index="path", operator="_absolutePath", values="/news")
+        parsed = queryparser._absolutePath(self.navigation_context(), data)
+        expected = {"path": {"query": ["/%s/news" % MOCK_SITE_ID]}}
+        self.assertEqual(parsed, expected)
+
     def test_inside_out_hosting(self):
         self.setUpRequest("/%s" % MOCK_SITE_ID, vh_segments=["cms"])
         data = Row(index="path", operator="_absolutePath", values="/cms/news")
