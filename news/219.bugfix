@@ -1,0 +1,2 @@
+Limit queries without a path to the navigation root again when virtual hosting points to a folder above it, e.g. the site root of a multilingual site.
+@petschki
