@@ -8,6 +8,23 @@ Changelog
 
 .. towncrier release notes start
 
+3.1.3 (2026-12-14)
+------------------
+
+Bug fixes:
+
+
+- Limit queries without a path to the navigation root again when virtual hosting points to a folder above it, e.g. the site root of a multilingual site.
+  @petschki (#219)
+
+
+Internal:
+
+
+- Update configuration files.
+  [plone devs]
+
+
 3.1.2 (2026-11-11)
 ------------------
 
