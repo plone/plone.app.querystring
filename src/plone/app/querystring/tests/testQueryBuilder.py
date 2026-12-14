@@ -2,7 +2,12 @@ from plone.app.querystring.testing import PLONEAPPQUERYSTRING_INTEGRATION_TESTIN
 from plone.app.querystring.testing import (
     TEST_PROFILE_PLONEAPPQUERYSTRING_INTEGRATION_TESTING,
 )
+from plone.app.testing import setRoles
+from plone.app.testing import TEST_USER_ID
+from plone.base.interfaces import INavigationRoot
 from zope.component import getMultiAdapter
+from zope.globalrequest import getRequest
+from zope.interface import alsoProvides
 from zope.publisher.browser import TestRequest
 
 import unittest
@@ -519,3 +524,52 @@ class TestQuerybuilderDefaultProfile(unittest.TestCase):
         results = self.querybuilder(self.listing)(query=query, brains=True)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].UID, self.listing.UID())
+
+
+class TestQuerybuilderNavigationRoot(unittest.TestCase):
+    """Queries without a path are limited to the navigation root (#219)."""
+
+    layer = PLONEAPPQUERYSTRING_INTEGRATION_TESTING
+
+    query = [
+        {
+            "i": "portal_type",
+            "o": "plone.app.querystring.operation.selection.any",
+            "v": ["Document"],
+        }
+    ]
+
+    def setUp(self):
+        self.portal = self.layer["portal"]
+        self.request = TestRequest()
+        setRoles(self.portal, TEST_USER_ID, ["Manager"])
+        for lang in ("de", "en"):
+            self.portal.invokeFactory("Folder", lang)
+            alsoProvides(self.portal[lang], INavigationRoot)
+            self.portal[lang].invokeFactory("Document", "page-%s" % lang)
+
+    def set_virtual_root(self, obj):
+        request = getRequest()
+        request.other["VirtualRootPhysicalPath"] = obj.getPhysicalPath()
+        self.addCleanup(request.other.pop, "VirtualRootPhysicalPath", None)
+
+    def result_ids(self, context):
+        querybuilder = getMultiAdapter(
+            (context, self.request), name="querybuilderresults"
+        )
+        return sorted(item.getId() for item in querybuilder(query=self.query))
+
+    def test_without_virtual_hosting(self):
+        self.assertEqual(self.result_ids(self.portal.de), ["page-de"])
+
+    def test_virtual_root_is_portal(self):
+        self.set_virtual_root(self.portal)
+        self.assertEqual(self.result_ids(self.portal.de), ["page-de"])
+
+    def test_virtual_root_is_navigation_root(self):
+        self.set_virtual_root(self.portal.de)
+        self.assertEqual(self.result_ids(self.portal.de), ["page-de"])
+
+    def test_virtual_root_is_portal_context_is_portal(self):
+        self.set_virtual_root(self.portal)
+        self.assertEqual(self.result_ids(self.portal), ["page-de", "page-en"])

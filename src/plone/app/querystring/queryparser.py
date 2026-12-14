@@ -390,7 +390,7 @@ def _afterRelativeDate(context, row):
     return _largerThan(context, row)
 
 
-def _pathByRoot(root, context, row):
+def _pathByRoot(root, context, row, strict=False):
     values = row.values
     depth = None
     if "::" in values:
@@ -403,6 +403,9 @@ def _pathByRoot(root, context, row):
         # It must be a UID
         values = getPathByUID(context, values)
     physical_path = _virtualPathToPhysicalPath(context, values)
+    if strict and physical_path is not None and not _isInside(physical_path, root):
+        # outside the root: the path is relative to the root
+        physical_path = None
     if physical_path is not None:
         values = physical_path
     elif not values.startswith(root + "/") and values != root:
@@ -426,7 +429,8 @@ def _absolutePath(context, row):
 
 
 def _navigationPath(context, row):
-    return _pathByRoot(get_navigation_root(context), context, row)
+    # never leave the navigation root, "/" is the navigation root itself
+    return _pathByRoot(get_navigation_root(context), context, row, strict=True)
 
 
 def _relativePath(context, row):
@@ -493,6 +497,12 @@ def _referenceIs(context, row):
 
 
 # Helper functions
+
+
+def _isInside(path, root):
+    path = path.rstrip("/")
+    root = root.rstrip("/")
+    return path == root or path.startswith(root + "/")
 
 
 def _virtualPathToPhysicalPath(context, path):
