@@ -215,6 +215,54 @@ class TestQueryParser(TestQueryParserBase):
                     expected,
                 )
 
+    def test_values_of_the_wrong_type_are_ignored(self):
+        context = MockSite()
+        for function, values in (
+            (queryparser._equal, {"x": 1}),
+            (queryparser._equal, [["a"]]),
+            (queryparser._contains, [{"x": 1}]),
+            (queryparser._excludes, ("a", ["b"])),
+            (queryparser._all, {"x": 1}),
+            (queryparser._dateBetween, "2026/05/04"),
+            (queryparser._dateBetween, ["2026/05/04"]),
+            (queryparser._dateBetween, 5),
+            (queryparser._dateBetween, {"x": 1}),
+            (queryparser._betweenDates, None),
+            (queryparser._absolutePath, 5),
+            (queryparser._navigationPath, ["/foo"]),
+            (queryparser._relativePath, 5),
+            (queryparser._relativePath, ["..", "foo"]),
+            (queryparser._referenceIs, ["00000000000000000000000000000001"]),
+        ):
+            with self.subTest(function=function.__name__, values=values):
+                row = Row(index="index", operator=function.__name__, values=values)
+                self.assertEqual(function(context, row), {})
+
+    def test_relative_dates_take_values_of_the_wrong_type_as_zero(self):
+        context = MockSite()
+        for function in (
+            queryparser._lessThanRelativeDate,
+            queryparser._moreThanRelativeDate,
+            queryparser._beforeRelativeDate,
+            queryparser._afterRelativeDate,
+        ):
+            with self.subTest(function=function.__name__):
+                expected = function(context, Row("modified", "", "0"))
+                for values in (None, ["7"], {"x": 1}):
+                    parsed = function(context, Row("modified", "", values))
+                    self.assertEqual(parsed.keys(), expected.keys())
+                    self.assertEqual(
+                        parsed["modified"]["range"], expected["modified"]["range"]
+                    )
+
+    def test_show_inactive_with_a_value_of_the_wrong_type(self):
+        pm = MockPortal_membership(user=MockUser(roles=("Manager",)))
+        context = MockSite(portal_membership=pm)
+        row = Row(index="show_inactive", operator="_showInactive", values=5)
+        self.assertEqual(
+            queryparser._showInactive(context, row), {"show_inactive": False}
+        )
+
     def test_empty_range_does_not_replace_valid_range(self):
         self.registry = queryparser.getUtility(IRegistry)
         self.setFunctionForOperation(

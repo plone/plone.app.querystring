@@ -221,7 +221,10 @@ class QueryBuilder(BrowserView):
         text = query.get("SearchableText", None)
         if isinstance(text, dict):
             text = text.get("query", "")
-        if text:
+        if text and not isinstance(text, str):
+            # A full text search needs text: ignore the criterion.
+            del query["SearchableText"]
+        elif text:
             query["SearchableText"] = self.munge_search_term(text)
         return query
 

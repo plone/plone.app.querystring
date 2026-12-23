@@ -125,14 +125,20 @@ def _contains(context, row):
 
 
 def _excludes(context, row):
+    if not _isTerms(row.values):
+        return {}
     return {row.index: {"not": row.values}}
 
 
 def _equal(context, row):
+    if not _isTerms(row.values):
+        return {}
     return {row.index: {"query": row.values}}
 
 
 def _all(context, row):
+    if not _isTerms(row.values):
+        return {}
     return {row.index: {"query": row.values, "operator": "and"}}
 
 
@@ -180,6 +186,8 @@ def _between(context, row):
 
 
 def _dateBetween(context, row):
+    if not isinstance(row.values, (list, tuple)) or len(row.values) < 2:
+        return {}
     try:
         start_date = DateTime(row.values[0])
     except DateTimeError:
@@ -292,7 +300,7 @@ def _showInactive(context, row):
     value = False
     user_roles = user.getRoles()
     row_values = row.values
-    if row_values:
+    if row_values and isinstance(row_values, (list, tuple, str)):
         for role in user_roles:
             if role in row_values:
                 value = True
@@ -305,7 +313,7 @@ def _lessThanRelativeDate(context, row):
     # INFO: Values is the number of days
     try:
         values = int(row.values)
-    except ValueError:
+    except (ValueError, TypeError):
         values = 0
     now = DateTime()
     start_date = now.earliestTime()
@@ -320,7 +328,7 @@ def _moreThanRelativeDate(context, row):
     # INFO: Values is the number of days
     try:
         values = int(row.values)
-    except ValueError:
+    except (ValueError, TypeError):
         values = 0
     now = DateTime()
     start_date = now - values
@@ -331,6 +339,8 @@ def _moreThanRelativeDate(context, row):
 
 
 def _betweenDates(context, row):
+    if not isinstance(row.values, (list, tuple)) or len(row.values) < 2:
+        return {}
     try:
         start_date = DateTime(row.values[0])
     except DateTimeError:
@@ -367,7 +377,7 @@ def _beforeToday(context, row):
 def _beforeRelativeDate(context, row):
     try:
         values = int(row.values)
-    except ValueError:
+    except (ValueError, TypeError):
         values = 0
     row = Row(
         index=row.index,
@@ -380,7 +390,7 @@ def _beforeRelativeDate(context, row):
 def _afterRelativeDate(context, row):
     try:
         values = int(row.values)
-    except ValueError:
+    except (ValueError, TypeError):
         values = 0
     row = Row(
         index=row.index,
@@ -392,6 +402,8 @@ def _afterRelativeDate(context, row):
 
 def _pathByRoot(root, context, row, strict=False):
     values = row.values
+    if not isinstance(values, str):
+        return {}
     depth = None
     if "::" in values:
         values, _depth = values.split("::", 1)
@@ -437,6 +449,8 @@ def _relativePath(context, row):
     # Walk through the tree
     obj = context
     values = row.values
+    if not isinstance(values, str):
+        return {}
     depthstr = ""
     if "::" in values:
         values, _depth = values.split("::", 1)
@@ -468,7 +482,7 @@ def _referenceIs(context, row):
 
     values = row.values
 
-    if not values:
+    if not values or not isinstance(values, str):
         return {}
 
     # clear possible depth string
@@ -497,6 +511,25 @@ def _referenceIs(context, row):
 
 
 # Helper functions
+
+
+def _isTerm(value):
+    try:
+        hash(value)
+    except TypeError:
+        return False
+    return True
+
+
+def _isTerms(values):
+    """Can the catalog look up these values: a term or a list of terms?
+
+    Not an object, or a list with lists in it: ZCatalog raises a TypeError
+    (unhashable type) for those.
+    """
+    if isinstance(values, (list, tuple)):
+        return all(_isTerm(value) for value in values)
+    return _isTerm(values)
 
 
 def _isInside(path, root):

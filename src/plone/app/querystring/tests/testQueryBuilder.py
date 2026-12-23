@@ -269,6 +269,36 @@ class TestQuerybuilder(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].getURL(), "http://nohost/plone/testfolder")
 
+    def testMakeQueryIgnoresValuesOfTheWrongType(self):
+        prefix = "plone.app.querystring.operation."
+        page = {
+            "i": "sortable_title",
+            "o": prefix + "string.is",
+            "v": "collectionstestpage",
+        }
+        for index, operation, value in (
+            ("SearchableText", "string.contains", ["Test"]),
+            ("SearchableText", "string.contains", 5),
+            ("portal_type", "selection.any", {"x": 1}),
+            ("portal_type", "selection.none", [["Document"]]),
+            ("Subject", "selection.all", [{"x": 1}]),
+            ("modified", "date.between", "2026/05/04"),
+            ("modified", "date.lessThanRelativeDate", ["7"]),
+            ("path", "string.path", 5),
+            ("path", "string.absolutePath", {"x": 1}),
+            ("path", "string.relativePath", ["..::1"]),
+            ("getRawRelatedItems", "reference.is", ["a", "b"]),
+        ):
+            with self.subTest(index=index, operation=operation, value=value):
+                query = [page, {"i": index, "o": prefix + operation, "v": value}]
+                # The page, as without the criterion (the relative date takes
+                # the value as 0 days: modified today).
+                results = self.querybuilder._makequery(query=query)
+                self.assertEqual(len(results), 1)
+                self.assertEqual(
+                    results[0].getURL(), "http://nohost/plone/collectionstestpage"
+                )
+
     def testMakeQueryWithSearchableTextSpecialWordsAnd(self):
         self.testpage.description = "This and that is the description"
         self.testpage.reindexObject()

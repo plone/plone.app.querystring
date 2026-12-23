@@ -1,0 +1,3 @@
+Ignore a criterion whose value has a type its operation cannot use, instead of raising an error: an object or a list in a list for the selection and string operations, a value that is not a list of two dates for `date.between`, a value that is not text for the path operations, `reference.is` and the full-text search.
+The relative date operations take such a value as 0 days, as they already did for text that is not a number.
+@jladage
